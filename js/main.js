@@ -990,10 +990,12 @@
         settingsDurationInput.value = state.transitionDuration;
         
         settingsPanel.hidden = false;
+        settingsPanel.style.display = 'flex';
     }
 
     function hideSettings() {
         settingsPanel.hidden = true;
+        settingsPanel.style.display = 'none';
     }
 
     // ==================== REFRAME ====================
@@ -1173,6 +1175,15 @@
         saveSettings();
         hideSettings();
     });
+
+    // Also hide settings when clicking outside the modal
+    document.addEventListener('click', function(e) {
+        if (settingsPanel && !settingsPanel.contains(e.target) && 
+            !btnSettings.contains(e.target) && 
+            e.target.id !== 'btn-settings') {
+            hideSettings();
+        }
+    });
     
     // Tab events
     tabRecents.addEventListener('click', function() {
@@ -1273,6 +1284,9 @@
         interpolationInput.value = state.interpolation;
         transitionDuration.value = state.transitionDuration;
         settingsDurationInput.value = state.transitionDuration;
+        
+        // Ensure settings panel is hidden on startup
+        hideSettings();
         
         // Fit canvas
         fitCanvas();
