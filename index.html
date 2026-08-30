@@ -1,161 +1,167 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' file: data:;">
-    <title>Auto Zoom Pro</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transform Zoom</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-    <div id="app">
-        <!-- Header -->
-        <header class="header">
-            <div class="header-left">
-                <h1>Auto Zoom Pro</h1>
-            </div>
-            <div class="header-right">
-                <button id="btn-settings" class="btn-icon" title="Settings">
-                    <span class="icon">&#9881;</span>
-                </button>
-            </div>
-        </header>
-
-        <!-- Main Canvas Section -->
-        <section class="canvas-section">
-            <div class="canvas-wrap" id="canvas-wrap">
-                <canvas id="canvas" width="380" height="240"></canvas>
-                <div class="canvas-hint" id="canvas-hint">Press ReFrame to capture the current frame</div>
-                <!-- Zoom percentage display inside rectangle -->
-                <div class="zoom-label" id="zoom-label"></div>
-            </div>
-        </section>
-
-        <!-- Main Controls -->
-        <section class="controls-section">
-            <div class="control-buttons">
-                <button id="btn-reframe" class="btn btn-primary" title="Capture the current frame from Premiere Pro">
-                    ReFrame
-                </button>
-                <button id="btn-undo" class="btn btn-secondary" title="Undo last action">
-                    UNDO
-                </button>
-                <button id="btn-clear" class="btn btn-secondary" title="Clear the rectangle">
-                    CLEAR
-                </button>
-                <button id="btn-apply" class="btn btn-accent" title="Apply the zoom transform to Premiere Pro">
-                    APPLY ZOOM
-                </button>
-            </div>
-
-            <!-- Transition Duration -->
-            <div class="control-row">
-                <label for="transition-duration">Transition Duration:</label>
-                <input type="number" id="transition-duration" min="0.1" max="10" step="0.1" value="0.8">
-                <span class="unit">s</span>
-            </div>
-        </section>
-
-        <!-- Presets Section -->
-        <section class="presets-section">
-            <div class="presets-tabs">
-                <button id="tab-recents" class="tab-btn active" data-tab="recents">RECENTS</button>
-                <button id="tab-favorites" class="tab-btn" data-tab="favorites">FAVORITES</button>
-            </div>
-            <div class="presets-list" id="presets-list">
-                <!-- Presets will be dynamically inserted here -->
-            </div>
-        </section>
-
-        <!-- Settings Panel (Modal) -->
-        <div id="settings-panel" class="modal" hidden style="display: none;">
-            <div class="modal-header">
-                <h2>SETTINGS</h2>
-                <button id="btn-close-settings" class="btn-icon close-btn">
-                    <span class="icon">&#10005;</span>
-                </button>
-            </div>
-            <div class="modal-body">
-                <div class="settings-category">
-                    <h3>Zoom</h3>
-                    <div class="setting-row">
-                        <label for="max-zoom">Maximum Zoom</label>
-                        <input type="number" id="max-zoom" min="100" max="1000" step="10" value="600">
-                        <span class="unit">%</span>
-                    </div>
-                    <div class="setting-row">
-                        <label for="min-zoom">Minimum Zoom</label>
-                        <input type="number" id="min-zoom" min="100" max="999" step="10" value="100">
-                        <span class="unit">%</span>
-                    </div>
-                </div>
-
-                <div class="settings-category">
-                    <h3>Grid</h3>
-                    <div class="setting-row">
-                        <label class="toggle">
-                            <input type="checkbox" id="snap-to-grid" checked>
-                            <span>Snap to Grid</span>
-                        </label>
-                    </div>
-                    <div class="setting-row">
-                        <label for="snap-step">Snap Step</label>
-                        <input type="number" id="snap-step" min="1" max="50" step="1" value="10">
-                        <span class="unit">px</span>
-                    </div>
-                    <div class="setting-row">
-                        <label class="toggle">
-                            <input type="checkbox" id="show-grid" checked>
-                            <span>Show Grid</span>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="settings-category">
-                    <h3>Canvas</h3>
-                    <div class="setting-row">
-                        <label class="toggle">
-                            <input type="checkbox" id="show-zoom-value" checked>
-                            <span>Show Zoom Value</span>
-                        </label>
-                    </div>
-                    <div class="setting-row">
-                        <label class="toggle">
-                            <input type="checkbox" id="show-rectangle-handles" checked>
-                            <span>Show Rectangle Handles</span>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="settings-category">
-                    <h3>Animation</h3>
-                    <div class="setting-row">
-                        <label for="interpolation">Interpolation</label>
-                        <select id="interpolation">
-                            <option value="bezier" selected>Bezier</option>
-                            <option value="linear">Linear</option>
-                        </select>
-                    </div>
-                    <div class="setting-row">
-                        <label for="settings-duration">Transition Duration</label>
-                        <input type="number" id="settings-duration" min="0.1" max="10" step="0.1" value="0.8">
-                        <span class="unit">s</span>
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button id="btn-save-settings" class="btn btn-accent">SAVE</button>
-                <button id="btn-cancel-settings" class="btn btn-secondary">CANCEL</button>
-            </div>
-        </div>
-
-        <!-- Status Bar -->
-        <div id="status" class="status"></div>
+    <!-- Header -->
+    <div class="header">
+        <h1>Auto Zoom / Transform</h1>
     </div>
 
-    <!-- Diagnostic Report (Hidden) -->
-    <pre id="diag-report" class="diag-report" hidden></pre>
+    <!-- Canvas Section -->
+    <div class="canvas-container">
+        <canvas id="canvas" width="400" height="225"></canvas>
+        <div id="zoom-label" class="zoom-display">Zoom: 100%</div>
+        <div id="canvas-hint" class="canvas-hint">Click ReFrame to capture a video frame</div>
+    </div>
 
-    <script src="lib/CSInterface.js"></script>
+    <!-- Button Row -->
+    <div class="button-row">
+        <button id="btn-reframe" class="btn btn-primary">ReFrame</button>
+        <button id="btn-undo" class="btn btn-secondary">UNDO</button>
+        <button id="btn-clear" class="btn btn-danger">CLEAR</button>
+    </div>
+
+    <!-- Apply Button -->
+    <div class="apply-section">
+        <button id="btn-apply" class="btn btn-primary">Apply Zoom Animation</button>
+    </div>
+
+    <!-- Transition Duration -->
+    <div class="controls-section">
+        <div class="control-group">
+            <label class="control-label">Transition Duration</label>
+            <div class="control-row">
+                <input type="number" id="transition-duration" value="0.8" min="0.1" max="5.0" step="0.1">
+                <span style="color: var(--text-secondary); font-size: 11px;">seconds</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabs for Presets/Favorites/Settings -->
+    <div class="tabs">
+        <button id="tab-recents" class="tab active" data-target="recentsSection">RECENTS</button>
+        <button id="tab-favorites" class="tab" data-target="favoritesSection">FAVORITES</button>
+        <button id="tab-presets" class="tab" data-target="presetsSection">PRESETS</button>
+        <button id="btn-settings" class="tab" data-target="settingsSection">SETTINGS</button>
+    </div>
+
+    <!-- Recents Section -->
+    <div id="recentsSection" class="content-section active">
+        <div id="recents-list" class="preset-list">
+            <div class="empty-state">No recent items</div>
+        </div>
+    </div>
+
+    <!-- Favorites Section -->
+    <div id="favoritesSection" class="content-section">
+        <div id="favorites-list" class="preset-list">
+            <div class="empty-state">No favorites yet</div>
+        </div>
+    </div>
+
+    <!-- Presets Section -->
+    <div id="presetsSection" class="content-section">
+        <div id="presets-list" class="preset-list">
+            <div class="empty-state">No presets available</div>
+        </div>
+    </div>
+
+    <!-- Settings Panel (hidden by default) -->
+    <div id="settings-panel" class="settings-panel hidden">
+        <div class="setting-header">
+            <h3>Settings</h3>
+            <button id="btn-close-settings" class="btn-close">×</button>
+        </div>
+        
+        <div class="setting-item">
+            <span class="setting-label">Max Zoom (%)</span>
+            <div class="setting-control">
+                <input type="number" id="max-zoom" value="600" min="100" max="1000" step="50">
+            </div>
+        </div>
+        <div class="setting-item">
+            <span class="setting-label">Min Zoom (%)</span>
+            <div class="setting-control">
+                <input type="number" id="min-zoom" value="100" min="100" max="600" step="50">
+            </div>
+        </div>
+        <div class="setting-item">
+            <span class="setting-label">Show Grid</span>
+            <div class="setting-control">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="show-grid" checked>
+                    Enabled
+                </label>
+            </div>
+        </div>
+        <div class="setting-item">
+            <span class="setting-label">Snap to Grid</span>
+            <div class="setting-control">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="snap-to-grid" checked>
+                    Enabled
+                </label>
+            </div>
+        </div>
+        <div class="setting-item">
+            <span class="setting-label">Snap Step (px)</span>
+            <div class="setting-control">
+                <input type="number" id="snap-step" value="10" min="1" max="50" step="1">
+            </div>
+        </div>
+        <div class="setting-item">
+            <span class="setting-label">Show Zoom Value</span>
+            <div class="setting-control">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="show-zoom-value" checked>
+                    Enabled
+                </label>
+            </div>
+        </div>
+        <div class="setting-item">
+            <span class="setting-label">Show Rectangle Handles</span>
+            <div class="setting-control">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="show-rectangle-handles" checked>
+                    Enabled
+                </label>
+            </div>
+        </div>
+        <div class="setting-item">
+            <span class="setting-label">Interpolation</span>
+            <div class="setting-control">
+                <select id="interpolation">
+                    <option value="bezier">Bezier</option>
+                    <option value="linear">Linear</option>
+                </select>
+            </div>
+        </div>
+        <div class="setting-item">
+            <span class="setting-label">Duration (s)</span>
+            <div class="setting-control">
+                <input type="number" id="settings-duration" value="0.8" min="0.1" max="5.0" step="0.1">
+            </div>
+        </div>
+        
+        <div class="settings-actions">
+            <button id="btn-save-settings" class="btn btn-primary">Save</button>
+            <button id="btn-cancel-settings" class="btn btn-secondary">Cancel</button>
+        </div>
+    </div>
+
+    <!-- Status Message -->
+    <div id="status" class="status-message hidden"></div>
+
+    <!-- Diagnostic Report (hidden) -->
+    <div id="diag-report" class="diag-report hidden"></div>
+
+    <!-- Scripts -->
+    <script src="CSInterface.js"></script>
     <script src="js/main.js"></script>
 </body>
 </html>
