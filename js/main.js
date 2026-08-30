@@ -1071,7 +1071,8 @@
             preset.canvasHeight = canvas.height;
         }
         
-        var payload = JSON.stringify({
+        // Create payload object
+        var payload = {
             nx: nx,
             ny: ny,
             nw: nw,
@@ -1084,11 +1085,12 @@
             createKeyframes: true,
             lockCenter: true,
             maxZoom: state.maxZoom
-        });
+        };
         
         setStatus("Applying transform...", "");
         
-        cs.evalScript("ZT_applyTransform(" + payload + ")", function (res) {
+        // Pass payload as JSON string to ExtendScript
+        cs.evalScript("ZT_applyTransform('" + JSON.stringify(payload).replace(/'/g, "\\'") + "')", function (res) {
             if (!res || res === "EvalScript error." || res.indexOf("ERROR") === 0) {
                 setStatus("Apply failed: " + (res || ""), "error");
             } else {

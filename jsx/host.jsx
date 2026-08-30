@@ -189,35 +189,74 @@ function ZT_captureCurrentFrame() {
         try { seq.setOutPoint(frameEnd); } catch (e) {}
 
         // ENCODE_IN_TO_OUT = 1
-        // Try public sequence API first.
+        // Try multiple export methods for different PPRO versions
+        
+        // Method 1: Try public sequence API first
         try {
             if (typeof seq.exportAsMediaDirect === "function") {
                 seq.exportAsMediaDirect(out.fsName, "PNG", 1);
+                // Wait a moment for file to be created
+                $.sleep(100);
                 exported = out.exists;
             }
         } catch (e) { ZT_log("seq.exportAsMediaDirect failed: " + e); }
 
-        // Try QE DOM.
+        // Method 2: Try QE DOM sequence
         if (!exported) {
             try {
                 var qeSeq = qe.project.getActiveSequence();
                 if (qeSeq && typeof qeSeq.exportAsMediaDirect === "function") {
                     qeSeq.exportAsMediaDirect(out.fsName, "PNG", 1);
+                    $.sleep(100);
                     exported = out.exists;
                 }
             } catch (e) { ZT_log("qeSeq.exportAsMediaDirect failed: " + e); }
+        }
+
+        // Method 3: Try exportFrame method
+        if (!exported) {
+            try {
+                var qeSeq = qe.project.getActiveSequence();
+                if (qeSeq && qeSeq.videoTracks && qeSeq.videoTracks.numTracks > 0) {
+                    var activeTrack = qeSeq.videoTracks[0];
+                    if (activeTrack && activeTrack.getItemAt) {
+                        var playerPos = seq.getPlayerPosition();
+                        var frameNum = Math.round(playerPos.seconds * seq.getSettings().videoFrameRate);
+                        activeTrack.getItemAt(0).exportFrame(out.fsName, frameNum);
+                        $.sleep(100);
+                        exported = out.exists;
+                    }
+                }
+            } catch (e) { ZT_log("exportFrame method failed: " + e); }
+        }
+
+        // Method 4: Try exportAsMedia with different parameters
+        if (!exported) {
+            try {
+                var qeSeq = qe.project.getActiveSequence();
+                if (qeSeq && typeof qeSeq.exportAsMedia === "function") {
+                    qeSeq.exportAsMedia(out.fsName, "PNG");
+                    $.sleep(100);
+                    exported = out.exists;
+                }
+            } catch (e) { ZT_log("qeSeq.exportAsMedia failed: " + e); }
         }
 
         // Restore in/out points.
         try { seq.setInPoint(oldInSec); } catch (e) {}
         try { seq.setOutPoint(oldOutSec); } catch (e) {}
 
+        // Additional wait to ensure file is written
+        $.sleep(200);
+        exported = out.exists;
+
         if (!exported) {
-            return "ERROR: Could not export the frame. exportAsMediaDirect did not produce a file. " +
+            return "ERROR: Could not export the frame. Tried multiple export methods. " +
+                   "Check if a clip exists on the Timeline at the current playhead. " +
                    "Try the Diagnose button for details.";
         }
         
-        if (!out.exists) return "ERROR: Frame file was not created.";
+        if (!out.exists) return "ERROR: Frame file was not created at: " + out.fsName;
         
         return out.fsName;
     } catch (e) {
@@ -242,9 +281,18 @@ function ZT_captureCurrentFrame() {
 function ZT_applyTransform(payloadStr) {
     var p;
     try {
-        p = JSON.parse(payloadStr);
+        // Handle both direct string and JSON string
+        if (typeof payloadStr === 'string') {
+            // Remove surrounding quotes if present
+            if (payloadStr.charAt(0) === "'" && payloadStr.charAt(payloadStr.length - 1) === "'") {
+                payloadStr = payloadStr.substring(1, payloadStr.length - 1);
+            }
+            p = JSON.parse(payloadStr);
+        } else {
+            p = payloadStr;
+        }
     } catch (e) {
-        return "ERROR: Invalid payload data.";
+        return "ERROR: Invalid payload data: " + e.toString();
     }
 
     try {
