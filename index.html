@@ -3,78 +3,157 @@
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' file: data:;">
-    <title>ZoomTransform</title>
+    <title>Auto Zoom Pro</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
     <div id="app">
-        <header class="app-header">
-            <h1>ZoomTransform</h1>
-            <span class="subtitle">Interactive zoom animation via the Transform effect</span>
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <h1>Auto Zoom Pro</h1>
+            </div>
+            <div class="header-right">
+                <button id="btn-settings" class="btn-icon" title="Settings">
+                    <span class="icon">&#9881;</span>
+                </button>
+            </div>
         </header>
 
+        <!-- Main Canvas Section -->
         <section class="canvas-section">
-            <div class="canvas-toolbar">
-                <button id="btn-reframe" class="btn btn-primary" title="Capture the current frame and show it on the canvas">
-                    ReFrame
-                </button>
-                <button id="btn-clear" class="btn btn-ghost" title="Clear the rectangle">
-                    Clear
-                </button>
-                <button id="btn-diagnose" class="btn btn-ghost" title="Run a diagnostic and show the report">
-                    Diagnose
-                </button>
-                <label class="toggle">
-                    <input type="checkbox" id="toggle-grid" checked>
-                    <span>Grid</span>
-                </label>
-            </div>
             <div class="canvas-wrap" id="canvas-wrap">
                 <canvas id="canvas" width="380" height="240"></canvas>
-                <div class="canvas-hint" id="canvas-hint">Press ReFrame to show the frame, then drag to draw the zoom rectangle</div>
+                <div class="canvas-hint" id="canvas-hint">Press ReFrame to capture the current frame</div>
+                <!-- Zoom percentage display inside rectangle -->
+                <div class="zoom-label" id="zoom-label"></div>
             </div>
         </section>
 
-        <section class="controls">
-            <div class="control-row">
-                <label for="max-zoom">Max Zoom (%)</label>
-                <input type="number" id="max-zoom" min="100" max="1000" step="10" value="600">
+        <!-- Main Controls -->
+        <section class="controls-section">
+            <div class="control-buttons">
+                <button id="btn-reframe" class="btn btn-primary" title="Capture the current frame from Premiere Pro">
+                    ReFrame
+                </button>
+                <button id="btn-undo" class="btn btn-secondary" title="Undo last action">
+                    UNDO
+                </button>
+                <button id="btn-clear" class="btn btn-secondary" title="Clear the rectangle">
+                    CLEAR
+                </button>
+                <button id="btn-apply" class="btn btn-accent" title="Apply the zoom transform to Premiere Pro">
+                    APPLY ZOOM
+                </button>
             </div>
+
+            <!-- Transition Duration -->
             <div class="control-row">
-                <label for="duration">Transition duration (s)</label>
-                <input type="range" id="duration" min="0" max="5" step="0.1" value="0.8">
-                <span class="val-readout" id="duration-val">0.8</span>
-            </div>
-            <div class="control-row">
-                <label for="easing">Easing</label>
-                <select id="easing">
-                    <option value="linear">Linear</option>
-                    <option value="easeIn">Ease In</option>
-                    <option value="easeOut">Ease Out</option>
-                    <option value="easeInOut" selected>Ease InOut</option>
-                </select>
-            </div>
-            <div class="control-row checkboxes">
-                <label class="toggle"><input type="checkbox" id="motion-blur"> <span>Motion Blur</span></label>
-                <label class="toggle"><input type="checkbox" id="create-keyframes" checked> <span>Create Keyframes</span></label>
-                <label class="toggle"><input type="checkbox" id="lock-center" checked> <span>Lock Zoom Center</span></label>
+                <label for="transition-duration">Transition Duration:</label>
+                <input type="number" id="transition-duration" min="0.1" max="10" step="0.1" value="0.8">
+                <span class="unit">s</span>
             </div>
         </section>
 
-        <section class="readout">
-            <div class="readout-item"><span>Zoom:</span><b id="ro-zoom">100%</b></div>
-            <div class="readout-item"><span>Position:</span><b id="ro-pos">&mdash;</b></div>
-            <div class="readout-item"><span>Size:</span><b id="ro-size">&mdash;</b></div>
-            <div class="readout-item"><span>Rotation:</span><b id="ro-rot">0&deg;</b></div>
+        <!-- Presets Section -->
+        <section class="presets-section">
+            <div class="presets-tabs">
+                <button id="tab-recents" class="tab-btn active" data-tab="recents">RECENTS</button>
+                <button id="tab-favorites" class="tab-btn" data-tab="favorites">FAVORITES</button>
+            </div>
+            <div class="presets-list" id="presets-list">
+                <!-- Presets will be dynamically inserted here -->
+            </div>
         </section>
 
-        <footer class="actions">
-            <button id="btn-apply" class="btn btn-accent" disabled>Apply Transform</button>
-        </footer>
+        <!-- Settings Panel (Modal) -->
+        <div id="settings-panel" class="modal" hidden>
+            <div class="modal-header">
+                <h2>SETTINGS</h2>
+                <button id="btn-close-settings" class="btn-icon close-btn">
+                    <span class="icon">&#10005;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="settings-category">
+                    <h3>Zoom</h3>
+                    <div class="setting-row">
+                        <label for="max-zoom">Maximum Zoom</label>
+                        <input type="number" id="max-zoom" min="100" max="1000" step="10" value="600">
+                        <span class="unit">%</span>
+                    </div>
+                    <div class="setting-row">
+                        <label for="min-zoom">Minimum Zoom</label>
+                        <input type="number" id="min-zoom" min="100" max="999" step="10" value="100">
+                        <span class="unit">%</span>
+                    </div>
+                </div>
 
-        <pre id="diag-report" class="diag-report" hidden></pre>
+                <div class="settings-category">
+                    <h3>Grid</h3>
+                    <div class="setting-row">
+                        <label class="toggle">
+                            <input type="checkbox" id="snap-to-grid" checked>
+                            <span>Snap to Grid</span>
+                        </label>
+                    </div>
+                    <div class="setting-row">
+                        <label for="snap-step">Snap Step</label>
+                        <input type="number" id="snap-step" min="1" max="50" step="1" value="10">
+                        <span class="unit">px</span>
+                    </div>
+                    <div class="setting-row">
+                        <label class="toggle">
+                            <input type="checkbox" id="show-grid" checked>
+                            <span>Show Grid</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="settings-category">
+                    <h3>Canvas</h3>
+                    <div class="setting-row">
+                        <label class="toggle">
+                            <input type="checkbox" id="show-zoom-value" checked>
+                            <span>Show Zoom Value</span>
+                        </label>
+                    </div>
+                    <div class="setting-row">
+                        <label class="toggle">
+                            <input type="checkbox" id="show-rectangle-handles" checked>
+                            <span>Show Rectangle Handles</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="settings-category">
+                    <h3>Animation</h3>
+                    <div class="setting-row">
+                        <label for="interpolation">Interpolation</label>
+                        <select id="interpolation">
+                            <option value="bezier" selected>Bezier</option>
+                            <option value="linear">Linear</option>
+                        </select>
+                    </div>
+                    <div class="setting-row">
+                        <label for="settings-duration">Transition Duration</label>
+                        <input type="number" id="settings-duration" min="0.1" max="10" step="0.1" value="0.8">
+                        <span class="unit">s</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btn-save-settings" class="btn btn-accent">SAVE</button>
+                <button id="btn-cancel-settings" class="btn btn-secondary">CANCEL</button>
+            </div>
+        </div>
+
+        <!-- Status Bar -->
         <div id="status" class="status"></div>
     </div>
+
+    <!-- Diagnostic Report (Hidden) -->
+    <pre id="diag-report" class="diag-report" hidden></pre>
 
     <script src="lib/CSInterface.js"></script>
     <script src="js/main.js"></script>

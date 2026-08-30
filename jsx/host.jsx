@@ -1,15 +1,15 @@
-/* ZoomTransform - jsx/host.jsx
- * ExtendScript host layer for Premiere Pro (PPRO 2020 / 13.x).
+/* Auto Zoom Pro - jsx/host.jsx
+ * ExtendScript host layer for Adobe Premiere Pro (PPRO 2020 / 13.x and newer).
  *
  * Responsibilities:
- *  1) ZT_captureCurrentFrame() — export the frame at the playhead to a temp PNG.
- *  2) ZT_applyTransform(payloadStr) — add the AE.ADBE Transform effect to the
- *     clip under the playhead and create zoom keyframes (start = current scale
- *     at playhead, end = target zoom after transition duration).
- *  3) ZT_diagnose() — returns a diagnostic report so the panel can show
- *     exactly what is available and where any failure happens.
+ *  1) ZT_captureCurrentFrame() - Export the frame at the playhead to a temp PNG.
+ *  2) ZT_applyTransform(payloadStr) - Add the AE.ADBE Transform effect to the
+ *     clip under the playhead and create zoom keyframes.
+ *     - First keyframe at current playhead with current scale
+ *     - Second keyframe after transition duration with target zoom
+ *  3) ZT_diagnose() - Returns a diagnostic report for troubleshooting.
  *
- * PPRO keyframe API (NOT the After Effects setValueAtTime):
+ * PPRO keyframe API:
  *     prop.setTimeVarying(true);   // enable stopwatch
  *     prop.addKey(time);            // create keyframe (seconds or Time)
  *     prop.setValueAtKey(time, value, updateUI);
@@ -17,6 +17,8 @@
  * Effects are added via the hidden QE DOM:
  *     app.enableQE();
  *     qeClip.addVideoEffect(qe.project.getVideoEffectByName("Transform"));
+ *
+ * Compatibility: Premiere Pro 2020 (13.x) and newer, CEP 9 / CSXS.9
  */
 
 var ZT_TICKS_PER_SECOND = 254016000000;
@@ -36,7 +38,7 @@ var ZT_PROP_UNIFORM_LABEL = "Uniform Scale";
  * ------------------------------------------------------------------ */
 
 function ZT_log(msg) {
-    try { $.writeln("[ZoomTransform] " + msg); } catch (e) {}
+    try { $.writeln("[AutoZoomPro] " + msg); } catch (e) {}
 }
 
 // Accumulator used to build the diagnostic report.
@@ -58,7 +60,7 @@ function ZT_tempPath(ext) {
     ext = ext || "png";
     var dir = Folder.temp;
     var sep = (Folder.fs === "Windows") ? "\\" : "/";
-    var name = "zt_frame_" + (new Date().getTime()) + "." + ext;
+    var name = "azp_frame_" + (new Date().getTime()) + "." + ext;
     return new File(dir.fsName + sep + name);
 }
 
@@ -66,14 +68,16 @@ function ZT_getActiveClip(seq) {
     // Return the topmost video-track clip under the playhead, plus indices.
     try {
         var now = seq.getPlayerPosition();
-        var nowSec = now.seconds;
-        var nowTicks = now.ticks;
-        var nowNum = parseFloat(nowTicks);
+        var nowNum = parseFloat(now.ticks);
         var tracks = seq.videoTracks;
+        
+        // Search from top track down
         for (var t = tracks.numTracks - 1; t >= 0; t--) {
             var track = tracks[t];
             var clips = track.clips;
             var n = clips.numItems;
+            
+            // Search from left to right (earlier to later)
             for (var c = 0; c < n; c++) {
                 var clip = clips[c];
                 var s = parseFloat(clip.start.ticks);
@@ -96,12 +100,14 @@ function ZT_getFrameSize(seq, clip) {
             h = ss.videoFrameSize.height || h;
         }
     } catch (e) {}
+    
     try {
-        if (clip.source && clip.source.getMediaInfo && clip.source.getMediaInfo().frameSize) {
+        if (clip && clip.source && clip.source.getMediaInfo && clip.source.getMediaInfo().frameSize) {
             w = clip.source.getMediaInfo().frameSize.width || w;
             h = clip.source.getMediaInfo().frameSize.height || h;
         }
     } catch (e) {}
+    
     return { w: w, h: h };
 }
 
@@ -152,6 +158,13 @@ function ZT_listPropNames(component) {
 
 /* ------------------------------------------------------------------ *
  *  Frame capture (ReFrame)
+ *  
+ *  Process:
+ *  1. Detect active sequence
+ *  2. Detect current playhead position
+ *  3. Export the current frame using QE DOM
+ *  4. Store the image temporarily
+ *  5. Return path to the extension
  * ------------------------------------------------------------------ */
 
 function ZT_captureCurrentFrame() {
@@ -170,7 +183,7 @@ function ZT_captureCurrentFrame() {
 
         var playerPos = seq.getPlayerPosition();
         var frameStart = playerPos.seconds;
-        var frameEnd = frameStart + 0.04;
+        var frameEnd = frameStart + 0.04; // Small range for single frame
 
         try { seq.setInPoint(frameStart); } catch (e) {}
         try { seq.setOutPoint(frameEnd); } catch (e) {}
@@ -203,7 +216,9 @@ function ZT_captureCurrentFrame() {
             return "ERROR: Could not export the frame. exportAsMediaDirect did not produce a file. " +
                    "Try the Diagnose button for details.";
         }
+        
         if (!out.exists) return "ERROR: Frame file was not created.";
+        
         return out.fsName;
     } catch (e) {
         return "ERROR: " + e.toString();
@@ -212,6 +227,16 @@ function ZT_captureCurrentFrame() {
 
 /* ------------------------------------------------------------------ *
  *  Apply Transform effect + zoom keyframes
+ *  
+ *  Keyframe Logic:
+ *  At the current playhead:
+ *    Keyframe 1: Current Position, Current Scale
+ *  After the selected duration:
+ *    Keyframe 2: Calculated Position, Calculated Scale
+ *  
+ *  The frame must represent the exact image visible at the current playhead.
+ *  Transform effect only, accurate Position conversion, accurate Scale calculation.
+ *  Correct clip-local keyframe timing.
  * ------------------------------------------------------------------ */
 
 function ZT_applyTransform(payloadStr) {
@@ -236,6 +261,7 @@ function ZT_applyTransform(payloadStr) {
         // Add the Transform effect via QE DOM if not present.
         ZT_enableQE();
         var tf = ZT_findComponent(clip, ZT_TRANSFORM_MATCHNAME);
+        
         if (!tf) {
             try {
                 var qeSeq = qe.project.getActiveSequence();
@@ -246,6 +272,7 @@ function ZT_applyTransform(payloadStr) {
             }
             tf = ZT_findComponent(clip, ZT_TRANSFORM_MATCHNAME);
         }
+        
         if (!tf) {
             // Diagnostic detail for the panel.
             var compsAvail = [];
@@ -275,7 +302,9 @@ function ZT_applyTransform(payloadStr) {
         var frame = ZT_getFrameSize(seq, clip);
         var srcW = frame.w, srcH = frame.h;
 
-        var nx = p.nx, ny = p.ny;
+        // Calculate anchor point from normalized coordinates
+        var nx = p.nx || 0.5;
+        var ny = p.ny || 0.5;
         var anchorX = nx * srcW;
         var anchorY = ny * srcH;
 
@@ -311,6 +340,8 @@ function ZT_applyTransform(payloadStr) {
         var startSec = playerPos.seconds;
         var clipEndSec = parseFloat(clip.end.seconds);
         var endSec = startSec + duration;
+        
+        // Ensure end time doesn't exceed clip duration
         if (endSec > clipEndSec) endSec = clipEndSec;
         if (endSec < startSec) endSec = startSec;
 
@@ -320,6 +351,7 @@ function ZT_applyTransform(payloadStr) {
         }
 
         if (!doKeyframes) {
+            // Static zoom - no animation
             if (scaleProp && scaleProp.setValue) {
                 try { scaleProp.setValue([targetZoom, targetZoom], true); }
                 catch (e) { try { scaleProp.setValue(targetZoom, true); } catch (e2) {} }
@@ -331,6 +363,7 @@ function ZT_applyTransform(payloadStr) {
         }
 
         // ---- Keyframed zoom animation ----
+        // First keyframe at current playhead, second after duration
         var interpType = ZT_easingToInterp(easing);
         var kMsgs = [];
 
@@ -340,7 +373,9 @@ function ZT_applyTransform(payloadStr) {
                 if (!scaleProp.isTimeVarying()) scaleProp.setTimeVarying(true);
             } catch (e) { kMsgs.push("setTimeVarying: " + e); }
 
+            // Keyframe 1: Current scale at playhead
             kMsgs.push(ZT_addKeyWithValue(scaleProp, startSec, currentScale, interpType, "start"));
+            // Keyframe 2: Target zoom after duration
             kMsgs.push(ZT_addKeyWithValue(scaleProp, endSec, targetZoom, interpType, "end"));
         }
 
@@ -378,6 +413,7 @@ function ZT_addKeyWithValue(prop, timeSeconds, value, interpType, tag) {
     // Create a keyframe at timeSeconds, set its value, optionally set interp.
     if (!prop) return tag + ": no prop";
     var msgs = [];
+    
     try {
         prop.addKey(timeSeconds);
     } catch (e) {
@@ -391,6 +427,7 @@ function ZT_addKeyWithValue(prop, timeSeconds, value, interpType, tag) {
             return tag + ": addKey failed (" + e + ")";
         }
     }
+    
     try {
         prop.setValueAtKey(timeSeconds, value, true);
     } catch (e) {
@@ -406,6 +443,7 @@ function ZT_addKeyWithValue(prop, timeSeconds, value, interpType, tag) {
             catch (e3) { return tag + ": setValueAtKey failed (" + e2 + ")"; }
         }
     }
+    
     if (interpType !== undefined) {
         try {
             var kt = prop.findNearestKey(timeSeconds, 0.05);
@@ -414,6 +452,7 @@ function ZT_addKeyWithValue(prop, timeSeconds, value, interpType, tag) {
             }
         } catch (e) { /* not all props/builds support this */ }
     }
+    
     return tag + ": ok" + (msgs.length ? " (" + msgs.join(",") + ")" : "");
 }
 
@@ -431,17 +470,24 @@ function ZT_easingToInterp(easing) {
 
 function ZT_diagnose() {
     ZT_diagLines = [];
+    
     try {
         ZT_diag("app.version = " + app.version);
         ZT_diag("app.build = " + app.build);
     } catch (e) { ZT_diag("app info error: " + e); }
 
     var seq = ZT_getActiveSequence();
-    if (!seq) { ZT_diag("No active sequence."); return ZT_diagLines.join("\n"); }
+    if (!seq) { 
+        ZT_diag("No active sequence."); 
+        return ZT_diagLines.join("\n"); 
+    }
     ZT_diag("active sequence = " + seq.name);
 
     var ac = ZT_getActiveClip(seq);
-    if (!ac || !ac.clip) { ZT_diag("No clip under playhead."); return ZT_diagLines.join("\n"); }
+    if (!ac || !ac.clip) { 
+        ZT_diag("No clip under playhead."); 
+        return ZT_diagLines.join("\n"); 
+    }
     ZT_diag("clip = " + ac.clip.name + " (track " + ac.trackIndex + ", clip " + ac.clipIndex + ")");
 
     try {
@@ -456,6 +502,7 @@ function ZT_diagnose() {
 
     var qeOK = ZT_enableQE();
     ZT_diag("enableQE = " + qeOK);
+    
     try {
         var qeSeq = qe.project.getActiveSequence();
         ZT_diag("qe.sequence = " + (qeSeq ? qeSeq.name : "null"));
@@ -481,6 +528,7 @@ function ZT_diagnose() {
         } catch (e) { ZT_diag("addVideoEffect error: " + e); }
         tf = ZT_findComponent(ac.clip, ZT_TRANSFORM_MATCHNAME);
     }
+    
     if (tf) {
         ZT_diag("Transform component present.");
         var names = ZT_listPropNames(tf);

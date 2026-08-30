@@ -1,21 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  ZoomTransform - Adobe Premiere Pro CEP Extension
+  Auto Zoom Pro - Adobe Premiere Pro CEP Extension
   Target: CSXS.9 (Premiere Pro 13.x / 2020)
   Provides interactive zoom animation via the AE.ADBE Transform effect.
+  
+  Modern, clean, dark interface inspired by Adobe Premiere Pro.
+  Features: Canvas with video preview, interactive rectangle, zoom calculation,
+  grid with snapping, preset management (RECENTS/FAVORITES), settings panel.
 -->
-<ExtensionManifest Version="9.0" ExtensionBundleId="com.mahmoudali.zoomtransform"
+<ExtensionManifest Version="9.0" ExtensionBundleId="com.mahmoudali.autozoompro"
     ExtensionBundleVersion="1.0.0"
-    ExtensionBundleName="ZoomTransform"
+    ExtensionBundleName="Auto Zoom Pro"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
     <ExtensionList>
-        <Extension Id="com.mahmoudali.zoomtransform.panel" Version="1.0.0" />
+        <Extension Id="com.mahmoudali.autozoompro.panel" Version="1.0.0" />
     </ExtensionList>
 
     <ExecutionEnvironment>
         <HostList>
-            <!-- Premiere Pro 13.x (2020) -->
-            <Host Name="PPRO" Version="[13.0,14.0]" />
+            <!-- Premiere Pro 13.x (2020) and newer -->
+            <Host Name="PPRO" Version="[13.0,16.0]" />
         </HostList>
         <LocaleList>
             <Locale Code="All" />
@@ -26,7 +30,7 @@
     </ExecutionEnvironment>
 
     <DispatchInfoList>
-        <Extension Id="com.mahmoudali.zoomtransform.panel">
+        <Extension Id="com.mahmoudali.autozoompro.panel">
             <DispatchInfo>
                 <Resources>
                     <MainPath>./index.html</MainPath>
@@ -41,15 +45,15 @@
                 </Lifecycle>
                 <UI>
                     <Type>Panel</Type>
-                    <Menu>ZoomTransform</Menu>
+                    <Menu>Auto Zoom Pro</Menu>
                     <Geometry>
                         <Size>
-                            <Height>560</Height>
+                            <Height>640</Height>
                             <Width>420</Width>
                         </Size>
                         <MinSize>
-                            <Height>420</Height>
-                            <Width>340</Width>
+                            <Height>480</Height>
+                            <Width>360</Width>
                         </MinSize>
                         <MaxSize>
                             <Height>1200</Height>
