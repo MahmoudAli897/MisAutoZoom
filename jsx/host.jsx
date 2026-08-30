@@ -216,15 +216,34 @@ function ZT_captureCurrentFrame() {
         // Method 3: Try exportFrame method
         if (!exported) {
             try {
+                ZT_enableQE();
                 var qeSeq = qe.project.getActiveSequence();
                 if (qeSeq && qeSeq.videoTracks && qeSeq.videoTracks.numTracks > 0) {
-                    var activeTrack = qeSeq.videoTracks[0];
-                    if (activeTrack && activeTrack.getItemAt) {
-                        var playerPos = seq.getPlayerPosition();
-                        var frameNum = Math.round(playerPos.seconds * seq.getSettings().videoFrameRate);
-                        activeTrack.getItemAt(0).exportFrame(out.fsName, frameNum);
-                        $.sleep(100);
-                        exported = out.exists;
+                    var playerPos = seq.getPlayerPosition();
+                    var frameRate = 30; // default
+                    try {
+                        frameRate = seq.getSettings().videoFrameRate || 30;
+                    } catch (e2) {}
+                    var frameNum = Math.round(playerPos.seconds * frameRate);
+                    
+                    // Try to get the active clip and export its frame
+                    var ac = ZT_getActiveClip(seq);
+                    if (ac && ac.clip) {
+                        try {
+                            ac.clip.exportFrame(out.fsName, frameNum);
+                            try { $.sleep(100); } catch (e3) {}
+                            exported = out.exists;
+                        } catch (e4) { ZT_log("clip.exportFrame failed: " + e4); }
+                    }
+                    
+                    // Also try via QE DOM
+                    if (!exported) {
+                        try {
+                            var qeClip = qeSeq.getVideoTrackAt(ac.trackIndex).getItemAt(ac.clipIndex);
+                            qeClip.exportFrame(out.fsName, frameNum);
+                            try { $.sleep(100); } catch (e5) {}
+                            exported = out.exists;
+                        } catch (e6) { ZT_log("qeClip.exportFrame failed: " + e6); }
                     }
                 }
             } catch (e) { ZT_log("exportFrame method failed: " + e); }
@@ -236,10 +255,22 @@ function ZT_captureCurrentFrame() {
                 var qeSeq = qe.project.getActiveSequence();
                 if (qeSeq && typeof qeSeq.exportAsMedia === "function") {
                     qeSeq.exportAsMedia(out.fsName, "PNG");
-                    $.sleep(100);
+                    try { $.sleep(100); } catch (e) {}
                     exported = out.exists;
                 }
             } catch (e) { ZT_log("qeSeq.exportAsMedia failed: " + e); }
+        }
+        
+        // Method 5: Try using the project's exportFrame method
+        if (!exported) {
+            try {
+                ZT_enableQE();
+                var playerPos = seq.getPlayerPosition();
+                var frameNum = Math.round(playerPos.seconds * 30);
+                qe.project.exportFrame(out.fsName, frameNum);
+                try { $.sleep(100); } catch (e) {}
+                exported = out.exists;
+            } catch (e) { ZT_log("qe.project.exportFrame failed: " + e); }
         }
 
         // Restore in/out points.
@@ -247,7 +278,7 @@ function ZT_captureCurrentFrame() {
         try { seq.setOutPoint(oldOutSec); } catch (e) {}
 
         // Additional wait to ensure file is written
-        $.sleep(200);
+        try { $.sleep(200); } catch (e) {}
         exported = out.exists;
 
         if (!exported) {
@@ -287,12 +318,13 @@ function ZT_applyTransform(payloadStr) {
             if (payloadStr.charAt(0) === "'" && payloadStr.charAt(payloadStr.length - 1) === "'") {
                 payloadStr = payloadStr.substring(1, payloadStr.length - 1);
             }
-            p = JSON.parse(payloadStr);
+            // Use eval for JSON parsing since JSON object is not available in ExtendScript
+            p = eval('(' + payloadStr + ')');
         } else {
             p = payloadStr;
         }
     } catch (e) {
-        return "ERROR: Invalid payload data: " + e.toString();
+        return "ERROR: Invalid payload data: " + e.toString() + " | Payload: " + String(payloadStr).substring(0, 200);
     }
 
     try {

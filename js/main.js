@@ -816,7 +816,7 @@
     }
 
     function renderPresets() {
-        var activeTab = document.querySelector('.tab-btn.active').dataset.tab;
+        var activeTab = document.querySelector('.tab-btn.active') ? document.querySelector('.tab-btn.active').dataset.tab : 'recents';
         var presets = activeTab === 'recents' ? state.presets.recents : state.presets.favorites;
         
         presetsList.innerHTML = '';
@@ -824,7 +824,7 @@
         if (presets.length === 0) {
             var emptyMsg = document.createElement('div');
             emptyMsg.className = 'preset-empty';
-            emptyMsg.textContent = activeTab === 'recents' ? 'No recent presets' : 'No favorite presets';
+            emptyMsg.textContent = activeTab === 'recents' ? 'No recent presets. Apply a zoom to add presets here.' : 'No favorite presets. Star a preset to add it to favorites.';
             presetsList.appendChild(emptyMsg);
             return;
         }
@@ -1090,7 +1090,11 @@
         setStatus("Applying transform...", "");
         
         // Pass payload as JSON string to ExtendScript
-        cs.evalScript("ZT_applyTransform('" + JSON.stringify(payload).replace(/'/g, "\\'") + "')", function (res) {
+        // Use eval-safe string format
+        var payloadStr = JSON.stringify(payload);
+        // Escape quotes and special characters for ExtendScript
+        payloadStr = payloadStr.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        cs.evalScript("ZT_applyTransform('" + payloadStr + "')", function (res) {
             if (!res || res === "EvalScript error." || res.indexOf("ERROR") === 0) {
                 setStatus("Apply failed: " + (res || ""), "error");
             } else {
